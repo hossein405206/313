@@ -68,7 +68,14 @@ jobs:
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/halqeyar-shared-release.jks" >> "$GITHUB_ENV"
           echo "ANDROID_KEYSTORE_PASSWORD=$SIGNING_STORE_PASSWORD" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_ALIAS=$SIGNING_KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "ANDROID_KEY_PASSWORD=$SIGNING_KEY_PASSWORD" >> "$GITHUB_ENV"
+          # Project 313's original Android signing config uses the PKCS12 store password
+          # as the private-key password. Keep the exact same behavior for 110.
+          echo "ANDROID_KEY_PASSWORD=$SIGNING_STORE_PASSWORD" >> "$GITHUB_ENV"
+          keytool -list -keystore "$RUNNER_TEMP/halqeyar-shared-release.jks" -storepass "$SIGNING_STORE_PASSWORD" > "$RUNNER_TEMP/keystore-check.txt"
+          if ! grep -Fq "$SIGNING_KEY_ALIAS" "$RUNNER_TEMP/keystore-check.txt"; then
+            echo "::error::The configured signing alias was not found in the existing 313 keystore."
+            exit 1
+          fi
 
       - name: Build signed release APK for project 110
         run: gradle -p project-110/android assembleRelease
